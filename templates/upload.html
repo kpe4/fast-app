@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Upload</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <nav>
+        <a href="/items/">Items</a>
+        <a href="/upload">Загрузить файл</a>
+    </nav>
+
+    <h1>Загрузка изображения</h1>
+    <form action="/upload" method="post" enctype="multipart/form-data">
+        <label for="file">Выберите png или jpg:</label><br>
+        <input type="file" name="file" accept=".png,.jpg,.jpeg" required><br>
+        <button type="submit">Загрузить</button>
+    </form>
+</body>
+</html>

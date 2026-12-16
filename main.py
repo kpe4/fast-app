@@ -1,9 +1,16 @@
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+import os
+import shutil
+from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
-
 app = FastAPI()
+os.makedirs("static", exist_ok=True)
+os.makedirs("uploads", exist_ok=True)
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 templates = Jinja2Templates(directory="templates")
 
 class Item(BaseModel):
@@ -12,29 +19,61 @@ class Item(BaseModel):
     price: float
     tax: float | None = None
 
-class User(BaseModel):
-    name: str
-    items: list[Item] = []
+items_db: dict[int, dict] = {}
+next_id = 1
 
-fake_user = User(
-    name="Алексей",
-    items=[
-        Item(name="Ноутбук", description="рабочий", price=75000.0, tax=0.2),
-        Item(name="Мышь", description="беспроводная", price=2500.0, tax=0.1),
-        Item(name="Клавиатура", description="механика", price=6000.0, tax=0.15),
-    ]
-)
-
-@app.get("/", response_class=HTMLResponse)
-async def root(request: Request):
+@app.get("/items/", response_class=HTMLResponse)
+async def list_items(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="index.html",
-        context={"user": fake_user}
+        context={"items": items_db.values()}
     )
+
 @app.post("/items/")
 async def create_item(item: Item):
+    global next_id
+    items_db[next_id] = item.model_dump()
+    next_id += 1
     return item
-@app.post("/users/")
-async def create_user(user: User):
-    return user
+
+@app.get("/items/{item_id}")
+async def read_item(item_id: int):
+    if item_id not in items_db:
+        raise HTTPException(status_code=404, detail="Item not found")
+    return items_db[item_id]
+
+@app.put("/items/{item_id}")
+async def update_item(item_id: int, item: Item):
+    if item_id not in items_db:
+        raise HTTPException(status_code=404, detail="Item not found")
+    items_db[item_id] = item.model_dump()
+    return item
+
+@app.delete("/items/{item_id}")
+async def delete_item(item_id: int):
+    if item_id not in items_db:
+        raise HTTPException(status_code=404, detail="Item not found")
+    del items_db[item_id]
+    return {"message": "Item deleted"}
+
+@app.get("/upload", response_class=HTMLResponse)
+async def upload_page(request: Request):
+    return templates.TemplateResponse(request=request, name="upload.html", context={})
+
+@app.post("/upload")
+async def upload_file(file: UploadFile = File(...)):
+    allowed = (".png", ".jpg", ".jpeg")
+    ext = os.path.splitext(file.filename)[1].lower()
+    if ext not in allowed:
+        raise HTTPException(status_code=400, detail="Only PNG and JPG allowed")
+
+    file_path = os.path.join("uploads", file.filename)
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    return {"filename": file.filename, "url": f"/uploads/{file.filename}"}
+
+@app.get("/")
+async def root():
+    return RedirectResponse(url="/items/")
