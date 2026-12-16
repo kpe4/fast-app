@@ -5,6 +5,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
+from services.redis_service import increment_visits, get_visits
 app = FastAPI()
 os.makedirs("static", exist_ok=True)
 os.makedirs("uploads", exist_ok=True)
@@ -22,12 +23,14 @@ class Item(BaseModel):
 items_db: dict[int, dict] = {}
 next_id = 1
 
-@app.get("/items/", response_class=HTMLResponse)
-async def list_items(request: Request):
+@app.get("/", response_class=HTMLResponse)
+async def root(request: Request):
+    increment_visits()
+    visits = get_visits()
     return templates.TemplateResponse(
         request=request,
         name="index.html",
-        context={"items": items_db.values()}
+        context={"visits": visits}
     )
 
 @app.post("/items/")
