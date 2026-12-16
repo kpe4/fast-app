@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Пользователь и предметы</title>
+</head>
+<body>
+    <h1>Пользователь: {{ user.name }}</h1>
+
+    <h2>Предметы:</h2>
+    <ul>
+        {% for item in user.items %}
+            <li>
+                <strong>{{ item.name }}</strong>
+                {% if item.description %}— {{ item.description }}{% endif %}
+                — {{ item.price }} ₽
+            </li>
+        {% endfor %}
+    </ul>
+</body>
+</html>
